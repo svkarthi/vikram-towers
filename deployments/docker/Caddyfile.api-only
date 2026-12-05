@@ -1,0 +1,22 @@
+# API-only Caddy reverse proxy for Oracle Cloud Always Free VM
+# when the React web frontend is hosted separately on GitHub Pages.
+# Set HOTEL_DOMAIN in .env (e.g. api.yourdomain.com or <ORACLE_PUBLIC_IP>.nip.io).
+{$HOTEL_DOMAIN} {
+	encode gzip zstd
+
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+
+	handle /healthz {
+		reverse_proxy api:8080
+	}
+
+	handle /readyz {
+		reverse_proxy api:8080
+	}
+
+	handle {
+		respond "Vikram Towers API — use /api/v1/health" 200
+	}
+}

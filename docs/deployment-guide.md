@@ -1,17 +1,40 @@
-# Free-First Production Deployment Guide
+# Free-First Deployment Guide (GitHub Pages Web + Oracle Cloud Always Free Backend)
 
-This guide deploys **Vikram Towers** onto a single Linux VM using Docker Compose (`postgres`, `api`, and `caddy`), targeting **₹0 recurring infrastructure cost** while remaining portable to any Linux host.
+This guide deploys **Vikram Towers** at **₹0 recurring infrastructure cost**:
 
-> **Cost & Free-Tier Caveats:** The software stack is 100% open source. Free Linux VM tiers (such as Oracle Cloud Always Free ARM/AMD VMs) depend on regional capacity and account eligibility. Optional costs may apply for a custom domain name, Play Store registration (not required for direct APK distribution), or off-VM backup storage beyond free allowances.
+- **Web App:** GitHub Pages (`https://svkarthi.github.io/vikram-towers/`)
+- **Backend (Go API + PostgreSQL 16 + Caddy HTTPS):** Oracle Cloud Always Free Linux VM (`docker-compose.oracle.yml`)
 
-## 1. Prerequisites on the Linux VM
+*(If you prefer hosting both web and API on a single Linux VM instead, use `docker-compose.prod.yml`.)*
 
-- Ubuntu 22.04+ or Debian 12+ with Docker Engine and Docker Compose plugin installed.
-- Firewall / Security List allowing inbound TCP ports **80** and **443** (and **22** for SSH).
-- **Do NOT open port 5432.** `docker-compose.prod.yml` intentionally does not publish PostgreSQL to the host network.
-- A DNS `A` record pointing your domain (e.g. `hotel.example.com`) to the VM's public IPv4 address.
+---
 
-## 2. Clone and Configure Environment
+## Part 1: Deploy Backend on Oracle Cloud Always Free VM
+
+### 1. Create the VM & Open Ports 80/443
+
+1. In Oracle Cloud Console, create an Always Free **Ubuntu 22.04/24.04** instance (Ampere ARM `VM.Standard.A1.Flex` or `VM.Standard.E2.1.Micro`).
+2. In your VCN **Security List -> Ingress Rules**, allow TCP ports **80** and **443** from `0.0.0.0/0`. **Do NOT open port 5432.**
+3. SSH into the VM and open Ubuntu's local firewall (`iptables`/`ufw`):
+   ```bash
+   sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
+   sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
+   sudo netfilter-persistent save
+   ```
+4. Install Docker Engine & Docker Compose plugin:
+   ```bash
+   curl -fsSL https://get.docker.com | sudo sh
+   sudo usermod -aG docker $USER
+   # Log out and log back in so docker group takes effect
+   ```
+
+### 2. Choose Your HTTPS Domain (₹0 Option Included)
+
+Because GitHub Pages serves over HTTPS, browsers require your backend API to also use **HTTPS**:
+- **Custom domain:** Point `api.yourdomain.com` (`A` record) to your Oracle VM's public IP.
+- **₹0 no-domain option:** Use `<ORACLE_PUBLIC_IP>.nip.io` (for example, `129.154.10.20.nip.io`). Caddy automatically issues a free Let's Encrypt TLS certificate for it.
+
+### 3. Clone, Configure `.env`, and Start Backend
 
 ```bash
 git clone https://github.com/svkarthi/vikram-towers.git
@@ -19,57 +42,77 @@ cd vikram-towers
 cp .env.example .env
 ```
 
-Edit `.env` with strong production values (never commit `.env`):
+Edit `.env` on the Oracle VM:
 
 ```env
 APP_ENV=production
 LOG_LEVEL=info
 HOTEL_TIMEZONE=Asia/Kolkata
-HOTEL_DOMAIN=hotel.example.com
-CORS_ALLOWED_ORIGINS=https://hotel.example.com
+
+# Replace with your domain or <ORACLE_PUBLIC_IP>.nip.io
+HOTEL_DOMAIN=129.154.10.20.nip.io
+
+# Exact origin of your GitHub Pages site (scheme + host only, no trailing slash or path)
+CORS_ALLOWED_ORIGINS=https://svkarthi.github.io
 
 POSTGRES_DB=vikram_towers
 POSTGRES_USER=vikram_app
-POSTGRES_PASSWORD=<generate-a-32-char-random-password>
+POSTGRES_PASSWORD=<generate-32-char-random-password>
 
-JWT_SECRET=<generate-a-64-char-random-secret>
+JWT_SECRET=<generate-64-char-random-secret>
 ACCESS_TOKEN_TTL=15m
 REFRESH_TOKEN_TTL=168h
 ```
 
-## 3. Build and Start Services
+Start the stack (no Node.js needed on the VM):
 
 ```bash
-docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.oracle.yml up -d --build
 ```
 
-Caddy automatically obtains and renews a Let's Encrypt HTTPS certificate for `HOTEL_DOMAIN`, serves the compiled React web app at `https://<HOTEL_DOMAIN>/`, and proxies `/api/*`, `/healthz`, and `/readyz` to the Go API container.
-
-## 4. Run Migrations and Seed the Initial Administrator
+Run migrations and seed your initial administrator:
 
 ```bash
-docker compose -f docker-compose.prod.yml exec api /app/migrate -direction=up
+docker compose -f docker-compose.oracle.yml exec api /app/migrate -direction=up
 
-docker compose -f docker-compose.prod.yml exec \
-  -e SEED_ADMIN_EMAIL=admin@yourdomain.com \
+docker compose -f docker-compose.oracle.yml exec \
+  -e SEED_ADMIN_EMAIL=admin@vikramtowers.local \
   -e SEED_ADMIN_NAME="Hotel Administrator" \
-  -e SEED_ADMIN_PASSWORD="<strong-initial-password>" \
+  -e SEED_ADMIN_PASSWORD="<strong-admin-password>" \
   api /app/seed-admin
 ```
 
-Verify readiness:
+Verify HTTPS API health from your laptop:
 
 ```bash
-curl -f https://hotel.example.com/healthz
-curl -f https://hotel.example.com/readyz
+curl -f https://<HOTEL_DOMAIN>/healthz
+curl -f https://<HOTEL_DOMAIN>/readyz
 ```
 
-## 5. Automated Daily Backups (Off-VM Copy Required)
+### 4. Schedule Daily Database Backups
 
-Schedule a daily cron job on the VM (`crontab -e`):
+```bash
+crontab -e
+```
+
+Add:
 
 ```cron
-0 2 * * * cd /path/to/vikram-towers && ./deployments/scripts/backup-db.sh docker-compose.prod.yml ./backups >> /var/log/vikram-backup.log 2>&1
+0 2 * * * cd /home/ubuntu/vikram-towers && ./deployments/scripts/backup-db.sh docker-compose.oracle.yml ./backups >> /var/log/vikram-backup.log 2>&1
 ```
 
-Immediately sync `./backups` off the VM using `rclone` (e.g., to Google Drive / Backblaze B2 free tier / Cloudflare R2 free tier) or `rsync` to another machine. **Never keep the only copy of backups on the same VM.**
+Sync `./backups` off the VM using `rclone` or `rsync` so the only copy is never on the same VM.
+
+---
+
+## Part 2: Enable Web Hosting on GitHub Pages
+
+1. Open your GitHub repository: `https://github.com/svkarthi/vikram-towers`
+2. Go to **Settings -> Pages**:
+   - Under **Build and deployment -> Source**, select **GitHub Actions**.
+3. Go to **Settings -> Secrets and variables -> Actions -> Variables** tab:
+   - Click **New repository variable**.
+   - Name: `VITE_API_BASE_URL`
+   - Value: `https://<HOTEL_DOMAIN>/api/v1` (e.g. `https://129.154.10.20.nip.io/api/v1`)
+4. Go to **Actions -> Deploy Web to GitHub Pages -> Run workflow** (it also runs automatically on every push to `main` touching `web/`).
+5. Open `https://svkarthi.github.io/vikram-towers/` — you should see the green **API Online** badge and be able to sign in!
