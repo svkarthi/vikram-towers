@@ -85,10 +85,12 @@ jobs:
           script: |
             set -euo pipefail
             cd /home/ubuntu/vikram-towers
-            rm -rf bin db deployments web-dist
+            mkdir -p web-dist
+            rm -rf bin db deployments web-dist/*
             tar -xzf deploy-bundle.tar.gz
             rm -f deploy-bundle.tar.gz
             docker compose -f docker-compose.oracle.yml up -d --build
+            docker compose -f docker-compose.oracle.yml restart caddy
             docker compose -f docker-compose.oracle.yml exec -T api /app/migrate -direction=up
             docker compose -f docker-compose.oracle.yml exec -T api wget -qO- http://127.0.0.1:8080/readyz
             echo ""
