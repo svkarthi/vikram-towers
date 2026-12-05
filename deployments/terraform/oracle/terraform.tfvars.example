@@ -1,0 +1,20 @@
+# Copy this file to terraform.tfvars and fill in your Oracle Cloud values.
+# NEVER commit terraform.tfvars to Git (it is in .gitignore).
+
+tenancy_ocid     = "ocid1.tenancy.oc1..replace_me"
+user_ocid        = "ocid1.user.oc1..replace_me"
+fingerprint      = "aa:bb:cc:dd:ee:ff:00:11:22:33:44:55:66:77:88:99"
+private_key_path = "~/.oci/oci_api_key.pem"
+region           = "ap-hyderabad-1"
+compartment_ocid = "ocid1.tenancy.oc1..replace_me"
+
+# Path to your local SSH public key (create one with: ssh-keygen -t ed25519)
+ssh_public_key_path = "~/.ssh/id_ed25519.pub"
+
+# Always Free defaults:
+# - VM.Standard.A1.Flex (ARM, 1 OCPU / 6 GB RAM)
+# - If out of capacity, change to "VM.Standard.E2.1.Micro"
+instance_shape            = "VM.Standard.A1.Flex"
+ocpus                     = 1
+memory_in_gbs             = 6
+availability_domain_index = 0

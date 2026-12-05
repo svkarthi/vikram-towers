@@ -6,6 +6,14 @@
 # Database backups (never commit dumps to Git)
 backups/
 
+# Terraform (never commit local state or secrets)
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+.terraform.lock.hcl
+
 # Go
 bin/
 coverage.out
