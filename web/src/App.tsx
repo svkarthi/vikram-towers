@@ -7,6 +7,7 @@ import { AppShell } from "./components/AppShell";
 import { BillingPage } from "./pages/BillingPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { GuestsPage } from "./pages/GuestsPage";
+import { HelpPage } from "./pages/HelpPage";
 import { HousekeepingPage } from "./pages/HousekeepingPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ReportsPage } from "./pages/ReportsPage";
@@ -125,6 +126,14 @@ export function App() {
             element={
               <RequireAuth roles={["administrator"]}>
                 <SettingsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/help"
+            element={
+              <RequireAuth>
+                <HelpPage />
               </RequireAuth>
             }
           />

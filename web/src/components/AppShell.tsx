@@ -19,6 +19,7 @@ import BookOnlineIcon from "@mui/icons-material/BookOnline";
 import CleaningServicesIcon from "@mui/icons-material/CleaningServices";
 import DashboardIcon from "@mui/icons-material/Dashboard";
 import GroupIcon from "@mui/icons-material/Group";
+import HelpOutlineIcon from "@mui/icons-material/HelpOutline";
 import HotelIcon from "@mui/icons-material/Hotel";
 import LogoutIcon from "@mui/icons-material/Logout";
 import MeetingRoomIcon from "@mui/icons-material/MeetingRoom";
@@ -81,6 +82,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       path: "/settings",
       icon: <SettingsIcon />,
       visible: hasAnyRole("administrator"),
+    },
+    {
+      label: "Help & Guide",
+      path: "/help",
+      icon: <HelpOutlineIcon />,
+      visible: true,
     },
   ].filter((item) => item.visible);
 

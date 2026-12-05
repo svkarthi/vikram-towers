@@ -112,6 +112,13 @@ export default function HomeScreen() {
                 </Pressable>
               </>
             ) : null}
+
+            <Pressable style={styles.navButton} onPress={() => router.push("/help")}>
+              <Text style={styles.navButtonTitle}>Help & Staff Guide</Text>
+              <Text style={styles.navButtonSubtitle}>
+                Step-by-step instructions for daily hotel operations
+              </Text>
+            </Pressable>
           </View>
 
           <Pressable style={styles.signOutButton} onPress={() => void handleLogout()}>
