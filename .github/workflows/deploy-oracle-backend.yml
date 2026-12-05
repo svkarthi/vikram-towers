@@ -1,4 +1,4 @@
-name: Deploy Backend to Oracle VM
+name: Deploy Full Stack to Oracle VM
 
 on:
   push:
@@ -8,23 +8,54 @@ on:
       - "internal/**"
       - "platform/**"
       - "db/**"
+      - "web/**"
       - "go.mod"
       - "go.sum"
       - "Dockerfile"
       - "docker-compose.oracle.yml"
-      - "deployments/docker/Caddyfile.api-only"
+      - "deployments/docker/**"
       - ".github/workflows/deploy-oracle-backend.yml"
   workflow_dispatch:
 
 concurrency:
-  group: "oracle-backend-deploy"
+  group: "oracle-fullstack-deploy"
   cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Deploy via SSH to Oracle Cloud VM
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build React web bundle (same-origin /api/v1)
+        working-directory: web
+        env:
+          VITE_BASE_PATH: /
+          VITE_API_BASE_URL: /api/v1
+        run: |
+          npm ci
+          npm run build
+
+      - name: Upload web bundle to Oracle VM
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.ORACLE_HOST }}
+          username: ${{ secrets.ORACLE_USER || 'ubuntu' }}
+          key: ${{ secrets.ORACLE_SSH_KEY }}
+          source: "web/dist/*"
+          strip_components: 2
+          target: "/home/ubuntu/vikram-towers/web-dist"
+          rm: true
+
+      - name: Deploy API, Postgres, and Caddy via SSH
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.ORACLE_HOST }}
@@ -34,10 +65,11 @@ jobs:
           script: |
             set -euo pipefail
             cd /home/ubuntu/vikram-towers
+            mkdir -p web-dist
             git fetch origin main
             git reset --hard origin/main
             docker compose -f docker-compose.oracle.yml up -d --build
             docker compose -f docker-compose.oracle.yml exec -T api /app/migrate -direction=up
             docker compose -f docker-compose.oracle.yml exec -T api wget -qO- http://127.0.0.1:8080/readyz
             echo ""
-            echo "Oracle backend deployment succeeded."
+            echo "Oracle full-stack deployment (UI + API) succeeded."

@@ -23,6 +23,7 @@ coverage.out
 # Node / Web / Mobile
 node_modules/
 web/dist/
+web-dist/
 web/.vite/
 mobile/.expo/
 mobile/dist/
