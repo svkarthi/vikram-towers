@@ -1,0 +1,2345 @@
+openapi: 3.1.0
+info:
+  title: Vikram Towers Hotel Management API
+  version: 0.2.0
+  description: |
+    Single-property hotel management REST API backing the Vikram Towers
+    web and Android staff applications.
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local development server
+
+tags:
+  - name: System
+    description: Service liveness and readiness endpoints
+  - name: Auth
+    description: Staff authentication, token rotation, logout, and password management
+  - name: Staff
+    description: Administrator staff account and role management
+  - name: Rooms
+    description: Room types, physical rooms, and operational status
+  - name: Guests
+    description: Guest registry and search
+  - name: Reservations
+    description: Availability search and reservation lifecycle
+  - name: Stay
+    description: Guest check-in, check-out, and active stays
+  - name: Housekeeping
+    description: Room cleaning tasks and maintenance/out-of-service workflows
+  - name: Billing
+    description: Invoices, line items, cash/other payments, refunds, and hotel settings
+  - name: Reporting
+    description: Live dashboard metrics, occupancy, revenue, and collection reports
+
+paths:
+  /health:
+    get:
+      tags: [System]
+      operationId: getHealth
+      summary: Service liveness check
+      responses:
+        "200":
+          description: Service is running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  /ready:
+    get:
+      tags: [System]
+      operationId: getReadiness
+      summary: Service readiness check including PostgreSQL connectivity
+      responses:
+        "200":
+          description: Service and database are ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadinessResponse"
+        "503":
+          description: Service dependency is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Authenticate staff member and issue access and refresh tokens
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Authentication succeeded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Too many attempts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: refreshSession
+      summary: Rotate refresh token and issue a new access token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "200":
+          description: Session refreshed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid, expired, or reused refresh token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Revoke current refresh token or all sessions for the user
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LogoutRequest"
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusResponse"
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      operationId: getCurrentUser
+      summary: Get current authenticated staff user profile
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current user profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/change-password:
+    post:
+      tags: [Auth]
+      operationId: changePassword
+      summary: Change the authenticated user's password
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+      responses:
+        "200":
+          description: Password updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusResponse"
+
+  /users:
+    get:
+      tags: [Staff]
+      operationId: listUsers
+      summary: List all staff accounts (Administrator only)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: List of staff accounts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserListResponse"
+        "403":
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      tags: [Staff]
+      operationId: createUser
+      summary: Create a new staff account (Administrator only)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserRequest"
+      responses:
+        "201":
+          description: Staff account created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+
+  /users/{id}:
+    patch:
+      tags: [Staff]
+      operationId: updateUser
+      summary: Update staff details, roles, or active status (Administrator only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserRequest"
+      responses:
+        "200":
+          description: Staff account updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+
+  /users/{id}/reset-password:
+    post:
+      tags: [Staff]
+      operationId: adminResetPassword
+      summary: Reset a staff member's password (Administrator only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminResetPasswordRequest"
+      responses:
+        "200":
+          description: Password reset
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusResponse"
+
+  /room-types:
+    get:
+      tags: [Rooms]
+      operationId: listRoomTypes
+      summary: List room types
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: List of room types
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomTypeListResponse"
+    post:
+      tags: [Rooms]
+      operationId: createRoomType
+      summary: Create a room type (Administrator or Manager)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRoomTypeRequest"
+      responses:
+        "201":
+          description: Room type created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomTypeResponse"
+
+  /room-types/{id}:
+    patch:
+      tags: [Rooms]
+      operationId: updateRoomType
+      summary: Update a room type (Administrator or Manager)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRoomTypeRequest"
+      responses:
+        "200":
+          description: Room type updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomTypeResponse"
+
+  /rooms:
+    get:
+      tags: [Rooms]
+      operationId: listRooms
+      summary: List rooms with optional status or room type filters
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/RoomOperationalStatus"
+        - name: room_type_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: List of rooms
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomListResponse"
+    post:
+      tags: [Rooms]
+      operationId: createRoom
+      summary: Create a physical room (Administrator or Manager)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRoomRequest"
+      responses:
+        "201":
+          description: Room created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomResponse"
+
+  /rooms/{id}:
+    get:
+      tags: [Rooms]
+      operationId: getRoom
+      summary: Get room details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Room details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomResponse"
+    patch:
+      tags: [Rooms]
+      operationId: updateRoom
+      summary: Update physical room details (Administrator or Manager)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRoomRequest"
+      responses:
+        "200":
+          description: Room updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomResponse"
+
+  /rooms/{id}/status:
+    patch:
+      tags: [Rooms]
+      operationId: updateRoomStatus
+      summary: Update room operational status and record history
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRoomStatusRequest"
+      responses:
+        "200":
+          description: Room status updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomResponse"
+
+  /guests:
+    get:
+      tags: [Guests]
+      operationId: searchGuests
+      summary: Search guests by name, phone, or guest reference
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+        - name: offset
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Matching guests
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuestListResponse"
+    post:
+      tags: [Guests]
+      operationId: createGuest
+      summary: Register a new guest
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGuestRequest"
+      responses:
+        "201":
+          description: Guest created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuestResponse"
+
+  /guests/{id}:
+    get:
+      tags: [Guests]
+      operationId: getGuest
+      summary: Get guest details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Guest details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuestResponse"
+    patch:
+      tags: [Guests]
+      operationId: updateGuest
+      summary: Update guest details
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateGuestRequest"
+      responses:
+        "200":
+          description: Guest updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuestResponse"
+
+  /availability:
+    get:
+      tags: [Reservations]
+      operationId: searchAvailability
+      summary: Find allocatable rooms with no overlapping reservations for [check_in, check_out)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: check_in
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: check_out
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: room_type_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Available rooms
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvailableRoomListResponse"
+
+  /reservations:
+    get:
+      tags: [Reservations]
+      operationId: listReservations
+      summary: List reservations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/ReservationStatus"
+        - name: q
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Reservations list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReservationListResponse"
+    post:
+      tags: [Reservations]
+      operationId: createReservation
+      summary: Create a walk-in or advance reservation
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReservationRequest"
+      responses:
+        "201":
+          description: Reservation created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReservationResponse"
+        "409":
+          description: Room unavailable or not allocatable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /reservations/{id}:
+    get:
+      tags: [Reservations]
+      operationId: getReservation
+      summary: Get reservation details with allocated rooms and status history
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Reservation details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReservationResponse"
+    patch:
+      tags: [Reservations]
+      operationId: modifyReservation
+      summary: Modify reservation dates, guest counts, discount, or notes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModifyReservationRequest"
+      responses:
+        "200":
+          description: Reservation updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReservationResponse"
+
+  /reservations/{id}/cancel:
+    post:
+      tags: [Reservations]
+      operationId: cancelReservation
+      summary: Cancel a reservation and release its rooms
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelReservationRequest"
+      responses:
+        "200":
+          description: Reservation cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReservationResponse"
+
+  /reservations/{id}/check-in:
+    post:
+      tags: [Stay]
+      operationId: checkInReservation
+      summary: Perform transactional guest check-in
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckInRequest"
+      responses:
+        "200":
+          description: Guest checked in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StayResponse"
+
+  /reservations/{id}/check-out:
+    post:
+      tags: [Stay]
+      operationId: checkOutReservation
+      summary: Perform transactional guest check-out and create housekeeping turnover tasks
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckOutRequest"
+      responses:
+        "200":
+          description: Guest checked out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StayResponse"
+
+  /stays:
+    get:
+      tags: [Stay]
+      operationId: listStays
+      summary: List stay records
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: active_only
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Stays list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StayListResponse"
+
+  /housekeeping/tasks:
+    get:
+      tags: [Housekeeping]
+      operationId: listHousekeepingTasks
+      summary: List housekeeping tasks
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Housekeeping tasks
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HousekeepingTaskListResponse"
+    post:
+      tags: [Housekeeping]
+      operationId: createHousekeepingTask
+      summary: Create a housekeeping task
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateHousekeepingTaskRequest"
+      responses:
+        "201":
+          description: Task created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HousekeepingTaskResponse"
+
+  /housekeeping/tasks/{id}:
+    patch:
+      tags: [Housekeeping]
+      operationId: updateHousekeepingTask
+      summary: Update housekeeping task status and synchronize room status
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateHousekeepingTaskRequest"
+      responses:
+        "200":
+          description: Task updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HousekeepingTaskResponse"
+
+  /maintenance/issues:
+    get:
+      tags: [Housekeeping]
+      operationId: listMaintenanceIssues
+      summary: List maintenance issues
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Maintenance issues
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceIssueListResponse"
+    post:
+      tags: [Housekeeping]
+      operationId: reportMaintenanceIssue
+      summary: Report a room maintenance issue (and optionally mark out of service)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateMaintenanceIssueRequest"
+      responses:
+        "201":
+          description: Issue reported
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceIssueResponse"
+
+  /maintenance/issues/{id}/resolve:
+    post:
+      tags: [Housekeeping]
+      operationId: resolveMaintenanceIssue
+      summary: Resolve a maintenance issue and move room to dirty for cleaning
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveMaintenanceIssueRequest"
+      responses:
+        "200":
+          description: Issue resolved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceIssueResponse"
+
+  /dashboard:
+    get:
+      tags: [Reporting]
+      operationId: getDashboard
+      summary: Live operational and collection metrics calculated from PostgreSQL
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Dashboard metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardResponse"
+
+  /settings:
+    get:
+      tags: [Billing]
+      operationId: getHotelSettings
+      summary: Get hotel configuration settings
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Hotel settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HotelSettingsResponse"
+    patch:
+      tags: [Billing]
+      operationId: updateHotelSettings
+      summary: Update hotel settings (Administrator only)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateHotelSettingsRequest"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HotelSettingsResponse"
+
+  /invoices:
+    get:
+      tags: [Billing]
+      operationId: listInvoices
+      summary: List invoices
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Invoices list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceListResponse"
+
+  /reservations/{id}/invoice:
+    post:
+      tags: [Billing]
+      operationId: generateInvoiceForReservation
+      summary: Generate or fetch the invoice for a reservation
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Invoice generated or fetched
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceResponse"
+
+  /invoices/{id}:
+    get:
+      tags: [Billing]
+      operationId: getInvoice
+      summary: Get invoice with line items, payments, and refunds
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Invoice details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceResponse"
+
+  /invoices/{id}/items:
+    post:
+      tags: [Billing]
+      operationId: addInvoiceItem
+      summary: Add an extra charge line item to an invoice
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddInvoiceItemRequest"
+      responses:
+        "201":
+          description: Item added and invoice recalculated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceResponse"
+
+  /invoices/{id}/payments:
+    post:
+      tags: [Billing]
+      operationId: recordPayment
+      summary: Record a payment (defaults to cash)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordPaymentRequest"
+      responses:
+        "201":
+          description: Payment recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceResponse"
+
+  /payments/{id}/refund:
+    post:
+      tags: [Billing]
+      operationId: refundPayment
+      summary: Record an immutable refund against a payment (Administrator or Manager)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefundPaymentRequest"
+      responses:
+        "201":
+          description: Refund recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceResponse"
+
+  /reports/occupancy:
+    get:
+      tags: [Reporting]
+      operationId: getOccupancyReport
+      summary: Occupancy report by date range (Administrator or Manager)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Occupancy report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OccupancyReportResponse"
+
+  /reports/revenue:
+    get:
+      tags: [Reporting]
+      operationId: getRevenueReport
+      summary: Billed revenue vs net collections report by date range (Administrator or Manager)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Revenue and collections report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RevenueReportResponse"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    RoleName:
+      type: string
+      enum: [administrator, manager, receptionist, housekeeping]
+
+    HealthData:
+      type: object
+      required: [status, service, version, timestamp]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        service:
+          type: string
+        version:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+
+    HealthResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/HealthData"
+
+    ReadinessData:
+      type: object
+      required: [status, database, timestamp]
+      properties:
+        status:
+          type: string
+          enum: [ready]
+        database:
+          type: string
+          enum: [ok]
+        timestamp:
+          type: string
+          format: date-time
+
+    ReadinessResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/ReadinessData"
+
+    StatusResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [status]
+          properties:
+            status:
+              type: string
+
+    User:
+      type: object
+      required: [id, email, full_name, is_active, roles, version, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        full_name:
+          type: string
+        is_active:
+          type: boolean
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleName"
+        version:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    UserResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/User"
+
+    UserListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/User"
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+
+    RefreshRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token:
+          type: string
+
+    LogoutRequest:
+      type: object
+      properties:
+        refresh_token:
+          type: string
+
+    ChangePasswordRequest:
+      type: object
+      required: [current_password, new_password]
+      properties:
+        current_password:
+          type: string
+        new_password:
+          type: string
+
+    CreateUserRequest:
+      type: object
+      required: [email, full_name, password, roles]
+      properties:
+        email:
+          type: string
+          format: email
+        full_name:
+          type: string
+        password:
+          type: string
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleName"
+
+    UpdateUserRequest:
+      type: object
+      required: [full_name, is_active, roles, version]
+      properties:
+        full_name:
+          type: string
+        is_active:
+          type: boolean
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoleName"
+        version:
+          type: integer
+
+    AdminResetPasswordRequest:
+      type: object
+      required: [new_password]
+      properties:
+        new_password:
+          type: string
+
+    AuthData:
+      type: object
+      required: [access_token, expires_at, refresh_token, user]
+      properties:
+        access_token:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        refresh_token:
+          type: string
+        user:
+          $ref: "#/components/schemas/User"
+
+    AuthResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/AuthData"
+
+    ErrorBody:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          $ref: "#/components/schemas/ErrorBody"
+
+    RoomOperationalStatus:
+      type: string
+      enum: [available, occupied, dirty, cleaning, maintenance, out_of_service]
+
+    RoomType:
+      type: object
+      required: [id, name, description, max_adults, max_children, base_tariff_paise, currency_code, is_active, version, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        max_adults:
+          type: integer
+        max_children:
+          type: integer
+        base_tariff_paise:
+          type: integer
+          format: int64
+        currency_code:
+          type: string
+        is_active:
+          type: boolean
+        version:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    RoomTypeResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/RoomType"
+
+    RoomTypeListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoomType"
+
+    CreateRoomTypeRequest:
+      type: object
+      required: [name, max_adults, max_children, base_tariff_paise]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        max_adults:
+          type: integer
+        max_children:
+          type: integer
+        base_tariff_paise:
+          type: integer
+          format: int64
+        currency_code:
+          type: string
+
+    UpdateRoomTypeRequest:
+      type: object
+      required: [name, max_adults, max_children, base_tariff_paise, is_active, version]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        max_adults:
+          type: integer
+        max_children:
+          type: integer
+        base_tariff_paise:
+          type: integer
+          format: int64
+        currency_code:
+          type: string
+        is_active:
+          type: boolean
+        version:
+          type: integer
+
+    Room:
+      type: object
+      required: [id, room_number, floor, room_type_id, room_type_name, base_tariff_paise, currency_code, max_adults, max_children, operational_status, notes, is_active, version, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        room_number:
+          type: string
+        floor:
+          type: string
+        room_type_id:
+          type: string
+          format: uuid
+        room_type_name:
+          type: string
+        base_tariff_paise:
+          type: integer
+          format: int64
+        currency_code:
+          type: string
+        max_adults:
+          type: integer
+        max_children:
+          type: integer
+        operational_status:
+          $ref: "#/components/schemas/RoomOperationalStatus"
+        notes:
+          type: string
+        is_active:
+          type: boolean
+        version:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    RoomResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/Room"
+
+    RoomListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Room"
+
+    CreateRoomRequest:
+      type: object
+      required: [room_number, room_type_id]
+      properties:
+        room_number:
+          type: string
+        floor:
+          type: string
+        room_type_id:
+          type: string
+          format: uuid
+        operational_status:
+          $ref: "#/components/schemas/RoomOperationalStatus"
+        notes:
+          type: string
+
+    UpdateRoomRequest:
+      type: object
+      required: [room_number, room_type_id, is_active, version]
+      properties:
+        room_number:
+          type: string
+        floor:
+          type: string
+        room_type_id:
+          type: string
+          format: uuid
+        notes:
+          type: string
+        is_active:
+          type: boolean
+        version:
+          type: integer
+
+    UpdateRoomStatusRequest:
+      type: object
+      required: [operational_status, version]
+      properties:
+        operational_status:
+          $ref: "#/components/schemas/RoomOperationalStatus"
+        reason:
+          type: string
+        version:
+          type: integer
+
+    Guest:
+      type: object
+      required: [id, guest_ref, full_name, phone, email, address, nationality, id_doc_type, id_doc_masked, notes, version, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        guest_ref:
+          type: string
+        full_name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        address:
+          type: string
+        nationality:
+          type: string
+        id_doc_type:
+          type: string
+        id_doc_masked:
+          type: string
+        notes:
+          type: string
+        version:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    GuestResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/Guest"
+
+    GuestListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Guest"
+
+    CreateGuestRequest:
+      type: object
+      required: [full_name, phone]
+      properties:
+        full_name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        address:
+          type: string
+        nationality:
+          type: string
+        id_doc_type:
+          type: string
+        id_doc_number:
+          type: string
+        notes:
+          type: string
+
+    UpdateGuestRequest:
+      type: object
+      required: [full_name, phone, version]
+      properties:
+        full_name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        address:
+          type: string
+        nationality:
+          type: string
+        id_doc_type:
+          type: string
+        id_doc_number:
+          type: string
+        notes:
+          type: string
+        version:
+          type: integer
+
+    ReservationStatus:
+      type: string
+      enum: [pending, confirmed, checked_in, checked_out, cancelled, no_show]
+
+    BookingSource:
+      type: string
+      enum: [walk_in, phone, website, other]
+
+    AvailableRoom:
+      type: object
+      required: [id, room_number, floor, room_type_id, room_type_name, base_tariff_paise, currency_code, max_adults, max_children, operational_status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        room_number:
+          type: string
+        floor:
+          type: string
+        room_type_id:
+          type: string
+          format: uuid
+        room_type_name:
+          type: string
+        base_tariff_paise:
+          type: integer
+          format: int64
+        currency_code:
+          type: string
+        max_adults:
+          type: integer
+        max_children:
+          type: integer
+        operational_status:
+          type: string
+
+    AvailableRoomListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/AvailableRoom"
+
+    AllocatedRoom:
+      type: object
+      required: [id, room_id, room_number, room_type_name, nightly_rate_paise, currency_code, is_active]
+      properties:
+        id:
+          type: string
+          format: uuid
+        room_id:
+          type: string
+          format: uuid
+        room_number:
+          type: string
+        room_type_name:
+          type: string
+        nightly_rate_paise:
+          type: integer
+          format: int64
+        currency_code:
+          type: string
+        is_active:
+          type: boolean
+
+    ReservationStatusHistoryEntry:
+      type: object
+      required: [id, previous_status, new_status, reason, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        previous_status:
+          type: string
+        new_status:
+          type: string
+        reason:
+          type: string
+        changed_by_user_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+
+    Reservation:
+      type: object
+      required: [id, confirmation_no, guest_id, guest_name, guest_phone, check_in_date, check_out_date, nights, adults, children, booking_source, status, room_subtotal_paise, discount_paise, currency_code, notes, cancellation_reason, rooms, version, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        confirmation_no:
+          type: string
+        guest_id:
+          type: string
+          format: uuid
+        guest_name:
+          type: string
+        guest_phone:
+          type: string
+        check_in_date:
+          type: string
+          format: date
+        check_out_date:
+          type: string
+          format: date
+        nights:
+          type: integer
+        adults:
+          type: integer
+        children:
+          type: integer
+        booking_source:
+          $ref: "#/components/schemas/BookingSource"
+        status:
+          $ref: "#/components/schemas/ReservationStatus"
+        room_subtotal_paise:
+          type: integer
+          format: int64
+        discount_paise:
+          type: integer
+          format: int64
+        currency_code:
+          type: string
+        notes:
+          type: string
+        cancellation_reason:
+          type: string
+        rooms:
+          type: array
+          items:
+            $ref: "#/components/schemas/AllocatedRoom"
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReservationStatusHistoryEntry"
+        version:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ReservationResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/Reservation"
+
+    ReservationListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Reservation"
+
+    CreateReservationRequest:
+      type: object
+      required: [guest_id, check_in_date, check_out_date, room_ids, adults, booking_source]
+      properties:
+        guest_id:
+          type: string
+          format: uuid
+        check_in_date:
+          type: string
+          format: date
+        check_out_date:
+          type: string
+          format: date
+        room_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        adults:
+          type: integer
+        children:
+          type: integer
+        booking_source:
+          $ref: "#/components/schemas/BookingSource"
+        discount_paise:
+          type: integer
+          format: int64
+        notes:
+          type: string
+
+    ModifyReservationRequest:
+      type: object
+      required: [check_in_date, check_out_date, adults, version]
+      properties:
+        check_in_date:
+          type: string
+          format: date
+        check_out_date:
+          type: string
+          format: date
+        adults:
+          type: integer
+        children:
+          type: integer
+        discount_paise:
+          type: integer
+          format: int64
+        notes:
+          type: string
+        version:
+          type: integer
+
+    CancelReservationRequest:
+      type: object
+      required: [reason, version]
+      properties:
+        reason:
+          type: string
+        version:
+          type: integer
+
+    CheckInRequest:
+      type: object
+      properties:
+        notes:
+          type: string
+
+    CheckOutRequest:
+      type: object
+      properties:
+        notes:
+          type: string
+        settlement_override:
+          type: boolean
+
+    Stay:
+      type: object
+      required: [id, reservation_id, confirmation_no, guest_name, room_numbers, checked_in_at, check_in_notes, check_out_notes, settlement_override, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        reservation_id:
+          type: string
+          format: uuid
+        confirmation_no:
+          type: string
+        guest_name:
+          type: string
+        room_numbers:
+          type: array
+          items:
+            type: string
+        checked_in_at:
+          type: string
+          format: date-time
+        checked_out_at:
+          type: string
+          format: date-time
+        check_in_notes:
+          type: string
+        check_out_notes:
+          type: string
+        settlement_override:
+          type: boolean
+        version:
+          type: integer
+
+    StayResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/Stay"
+
+    StayListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Stay"
+
+    HousekeepingTaskStatus:
+      type: string
+      enum: [pending, in_progress, completed, inspected]
+
+    HousekeepingTask:
+      type: object
+      required: [id, room_id, room_number, assigned_name, task_type, status, priority, notes, version, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        room_id:
+          type: string
+          format: uuid
+        room_number:
+          type: string
+        assigned_user_id:
+          type: string
+          format: uuid
+        assigned_name:
+          type: string
+        task_type:
+          type: string
+        status:
+          $ref: "#/components/schemas/HousekeepingTaskStatus"
+        priority:
+          type: string
+        notes:
+          type: string
+        completed_at:
+          type: string
+          format: date-time
+        version:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+
+    HousekeepingTaskResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/HousekeepingTask"
+
+    HousekeepingTaskListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/HousekeepingTask"
+
+    CreateHousekeepingTaskRequest:
+      type: object
+      required: [room_id]
+      properties:
+        room_id:
+          type: string
+          format: uuid
+        task_type:
+          type: string
+        priority:
+          type: string
+        notes:
+          type: string
+
+    UpdateHousekeepingTaskRequest:
+      type: object
+      required: [status, version]
+      properties:
+        status:
+          $ref: "#/components/schemas/HousekeepingTaskStatus"
+        notes:
+          type: string
+        version:
+          type: integer
+
+    MaintenanceIssue:
+      type: object
+      required: [id, room_id, room_number, title, description, severity, status, mark_out_of_service, version, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        room_id:
+          type: string
+          format: uuid
+        room_number:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        severity:
+          type: string
+        status:
+          type: string
+        mark_out_of_service:
+          type: boolean
+        resolved_at:
+          type: string
+          format: date-time
+        version:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+
+    MaintenanceIssueResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/MaintenanceIssue"
+
+    MaintenanceIssueListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/MaintenanceIssue"
+
+    CreateMaintenanceIssueRequest:
+      type: object
+      required: [room_id, title]
+      properties:
+        room_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        severity:
+          type: string
+        mark_out_of_service:
+          type: boolean
+
+    ResolveMaintenanceIssueRequest:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: integer
+
+    PaymentMethod:
+      type: string
+      enum: [cash, upi, card, bank_transfer, other]
+
+    InvoiceStatus:
+      type: string
+      enum: [open, partially_paid, paid, void]
+
+    HotelSettings:
+      type: object
+      required: [hotel_name, address, phone, email, timezone, currency_code, check_in_time, check_out_time, invoice_prefix, tax_rate_bps, tax_label, cancellation_policy, version, updated_at]
+      properties:
+        hotel_name: { type: string }
+        address: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        timezone: { type: string }
+        currency_code: { type: string }
+        check_in_time: { type: string }
+        check_out_time: { type: string }
+        invoice_prefix: { type: string }
+        tax_rate_bps: { type: integer }
+        tax_label: { type: string }
+        cancellation_policy: { type: string }
+        version: { type: integer }
+        updated_at: { type: string, format: date-time }
+
+    HotelSettingsResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/HotelSettings"
+
+    UpdateHotelSettingsRequest:
+      type: object
+      required: [hotel_name, timezone, currency_code, invoice_prefix, tax_rate_bps, version]
+      properties:
+        hotel_name: { type: string }
+        address: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        timezone: { type: string }
+        currency_code: { type: string }
+        check_in_time: { type: string }
+        check_out_time: { type: string }
+        invoice_prefix: { type: string }
+        tax_rate_bps: { type: integer }
+        tax_label: { type: string }
+        cancellation_policy: { type: string }
+        version: { type: integer }
+
+    InvoiceItem:
+      type: object
+      required: [id, item_type, description, quantity, unit_price_paise, amount_paise, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        item_type: { type: string }
+        description: { type: string }
+        quantity: { type: integer }
+        unit_price_paise: { type: integer, format: int64 }
+        amount_paise: { type: integer, format: int64 }
+        created_at: { type: string, format: date-time }
+
+    Payment:
+      type: object
+      required: [id, invoice_id, amount_paise, currency_code, payment_method, external_reference, notes, received_at]
+      properties:
+        id: { type: string, format: uuid }
+        invoice_id: { type: string, format: uuid }
+        amount_paise: { type: integer, format: int64 }
+        currency_code: { type: string }
+        payment_method:
+          $ref: "#/components/schemas/PaymentMethod"
+        external_reference: { type: string }
+        notes: { type: string }
+        received_at: { type: string, format: date-time }
+
+    PaymentRefund:
+      type: object
+      required: [id, payment_id, amount_paise, reason, refunded_at]
+      properties:
+        id: { type: string, format: uuid }
+        payment_id: { type: string, format: uuid }
+        amount_paise: { type: integer, format: int64 }
+        reason: { type: string }
+        refunded_at: { type: string, format: date-time }
+
+    Invoice:
+      type: object
+      required: [id, invoice_number, reservation_id, confirmation_no, guest_id, guest_name, guest_phone, status, subtotal_paise, discount_paise, tax_rate_bps, tax_paise, total_paise, amount_paid_paise, balance_paise, currency_code, version, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        invoice_number: { type: string }
+        reservation_id: { type: string, format: uuid }
+        confirmation_no: { type: string }
+        guest_id: { type: string, format: uuid }
+        guest_name: { type: string }
+        guest_phone: { type: string }
+        status:
+          $ref: "#/components/schemas/InvoiceStatus"
+        subtotal_paise: { type: integer, format: int64 }
+        discount_paise: { type: integer, format: int64 }
+        tax_rate_bps: { type: integer }
+        tax_paise: { type: integer, format: int64 }
+        total_paise: { type: integer, format: int64 }
+        amount_paid_paise: { type: integer, format: int64 }
+        balance_paise: { type: integer, format: int64 }
+        currency_code: { type: string }
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceItem"
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/Payment"
+        refunds:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentRefund"
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+
+    InvoiceResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/Invoice"
+
+    InvoiceListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Invoice"
+
+    AddInvoiceItemRequest:
+      type: object
+      required: [item_type, description, quantity, unit_price_paise]
+      properties:
+        item_type: { type: string }
+        description: { type: string }
+        quantity: { type: integer }
+        unit_price_paise: { type: integer, format: int64 }
+
+    RecordPaymentRequest:
+      type: object
+      required: [amount_paise]
+      properties:
+        amount_paise: { type: integer, format: int64 }
+        payment_method:
+          $ref: "#/components/schemas/PaymentMethod"
+        external_reference: { type: string }
+        notes: { type: string }
+
+    RefundPaymentRequest:
+      type: object
+      required: [amount_paise, reason]
+      properties:
+        amount_paise: { type: integer, format: int64 }
+        reason: { type: string }
+
+    DashboardMetrics:
+      type: object
+      required: [total_rooms, available_rooms, occupied_rooms, dirty_or_cleaning_rooms, maintenance_rooms, expected_arrivals_today, today_check_ins, today_check_outs, today_collection_paise, outstanding_balance_paise, occupancy_percent, currency_code]
+      properties:
+        total_rooms: { type: integer }
+        available_rooms: { type: integer }
+        occupied_rooms: { type: integer }
+        dirty_or_cleaning_rooms: { type: integer }
+        maintenance_rooms: { type: integer }
+        expected_arrivals_today: { type: integer }
+        today_check_ins: { type: integer }
+        today_check_outs: { type: integer }
+        today_collection_paise: { type: integer, format: int64 }
+        outstanding_balance_paise: { type: integer, format: int64 }
+        occupancy_percent: { type: number }
+        currency_code: { type: string }
+
+    DashboardResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/DashboardMetrics"
+
+    OccupancyReport:
+      type: object
+      required: [from, to, total_active_rooms, total_reservations, room_nights_booked, room_nights_available, occupancy_percent]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        total_active_rooms: { type: integer }
+        total_reservations: { type: integer }
+        room_nights_booked: { type: integer }
+        room_nights_available: { type: integer }
+        occupancy_percent: { type: number }
+
+    OccupancyReportResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/OccupancyReport"
+
+    PaymentMethodTotal:
+      type: object
+      required: [payment_method, amount_paise, count]
+      properties:
+        payment_method: { type: string }
+        amount_paise: { type: integer, format: int64 }
+        count: { type: integer }
+
+    RevenueReport:
+      type: object
+      required: [from, to, billed_subtotal_paise, billed_discount_paise, billed_tax_paise, billed_total_paise, gross_collections_paise, refunds_paise, net_collections_paise, outstanding_balance_paise, by_payment_method, currency_code]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        billed_subtotal_paise: { type: integer, format: int64 }
+        billed_discount_paise: { type: integer, format: int64 }
+        billed_tax_paise: { type: integer, format: int64 }
+        billed_total_paise: { type: integer, format: int64 }
+        gross_collections_paise: { type: integer, format: int64 }
+        refunds_paise: { type: integer, format: int64 }
+        net_collections_paise: { type: integer, format: int64 }
+        outstanding_balance_paise: { type: integer, format: int64 }
+        by_payment_method:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentMethodTotal"
+        currency_code: { type: string }
+
+    RevenueReportResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          $ref: "#/components/schemas/RevenueReport"

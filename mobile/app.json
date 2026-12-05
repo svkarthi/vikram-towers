@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "Vikram Towers",
+    "slug": "vikram-towers",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "vikramtowers",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "com.vikramtowers.hotel",
+      "adaptiveIcon": {
+        "backgroundColor": "#1B3A57"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store"
+    ]
+  }
+}

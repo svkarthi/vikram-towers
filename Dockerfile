@@ -1,0 +1,27 @@
+FROM golang:1.24-alpine AS builder
+
+WORKDIR /app
+RUN apk add --no-cache ca-certificates tzdata
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/hotel ./cmd/hotel
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/migrate ./cmd/migrate
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/seed-admin ./cmd/seed-admin
+
+FROM alpine:3.21
+
+RUN apk add --no-cache ca-certificates tzdata && adduser -D -H -u 10001 appuser
+WORKDIR /app
+
+COPY --from=builder /out/hotel /app/hotel
+COPY --from=builder /out/migrate /app/migrate
+COPY --from=builder /out/seed-admin /app/seed-admin
+COPY --from=builder /app/db/migrations /app/db/migrations
+
+USER appuser
+EXPOSE 8080
+
+ENTRYPOINT ["/app/hotel"]

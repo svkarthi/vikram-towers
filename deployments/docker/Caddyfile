@@ -1,0 +1,23 @@
+# Caddy reverse proxy configuration (Phase 6 production template).
+# Replace {$HOTEL_DOMAIN} with your domain name in production.
+{$HOTEL_DOMAIN:localhost} {
+	encode gzip zstd
+
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+
+	handle /healthz {
+		reverse_proxy api:8080
+	}
+
+	handle /readyz {
+		reverse_proxy api:8080
+	}
+
+	handle {
+		root * /srv/web
+		try_files {path} /index.html
+		file_server
+	}
+}

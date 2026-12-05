@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: vikram_towers_test
+          POSTGRES_USER: vikram_test
+          POSTGRES_PASSWORD: vikram_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l ./cmd ./internal ./platform)
+          if [ -n "$unformatted" ]; then
+            echo "Unformatted files:"
+            echo "$unformatted"
+            exit 1
+          fi
+      - name: Vet
+        run: go vet ./...
+      - name: Run migrations
+        env:
+          DATABASE_URL: postgres://vikram_test:vikram_test_password@127.0.0.1:5432/vikram_towers_test?sslmode=disable
+        run: go run ./cmd/migrate -direction=up
+      - name: Run unit and PostgreSQL integration tests
+        env:
+          DATABASE_URL: postgres://vikram_test:vikram_test_password@127.0.0.1:5432/vikram_towers_test?sslmode=disable
+        run: go test -race -tags=integration ./...
+      - name: Build binaries
+        run: |
+          go build ./cmd/hotel
+          go build ./cmd/migrate
+          go build ./cmd/seed-admin
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck

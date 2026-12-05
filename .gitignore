@@ -1,0 +1,29 @@
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Database backups (never commit dumps to Git)
+backups/
+
+# Go
+bin/
+coverage.out
+*.exe
+*.test
+
+# Node / Web / Mobile
+node_modules/
+web/dist/
+web/.vite/
+mobile/.expo/
+mobile/dist/
+mobile/android/
+mobile/ios/
+*.log
+
+# IDE / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
