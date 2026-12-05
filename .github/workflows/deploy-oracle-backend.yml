@@ -44,18 +44,24 @@ jobs:
           npm ci
           npm run build
 
-      - name: Upload web bundle to Oracle VM
+      - name: Package deployment bundle (works with Private repos; preserves VM .env)
+        run: |
+          rm -rf deploy-stage
+          mkdir -p deploy-stage/web-dist
+          cp -R cmd internal platform db deployments go.mod go.sum Dockerfile docker-compose.oracle.yml deploy-stage/
+          cp -R web/dist/* deploy-stage/web-dist/
+          tar -czf deploy-bundle.tar.gz -C deploy-stage .
+
+      - name: Upload deployment bundle to Oracle VM
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.ORACLE_HOST }}
           username: ${{ secrets.ORACLE_USER || 'ubuntu' }}
           key: ${{ secrets.ORACLE_SSH_KEY }}
-          source: "web/dist/*"
-          strip_components: 2
-          target: "/home/ubuntu/vikram-towers/web-dist"
-          rm: true
+          source: "deploy-bundle.tar.gz"
+          target: "/home/ubuntu/vikram-towers"
 
-      - name: Deploy API, Postgres, and Caddy via SSH
+      - name: Extract, rebuild, migrate, and verify via SSH
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.ORACLE_HOST }}
@@ -65,9 +71,9 @@ jobs:
           script: |
             set -euo pipefail
             cd /home/ubuntu/vikram-towers
-            mkdir -p web-dist
-            git fetch origin main
-            git reset --hard origin/main
+            rm -rf cmd internal platform db deployments web-dist
+            tar -xzf deploy-bundle.tar.gz
+            rm -f deploy-bundle.tar.gz
             docker compose -f docker-compose.oracle.yml up -d --build
             docker compose -f docker-compose.oracle.yml exec -T api /app/migrate -direction=up
             docker compose -f docker-compose.oracle.yml exec -T api wget -qO- http://127.0.0.1:8080/readyz
