@@ -11,7 +11,6 @@ on:
       - "web/**"
       - "go.mod"
       - "go.sum"
-      - "Dockerfile"
       - "docker-compose.oracle.yml"
       - "deployments/docker/**"
       - ".github/workflows/deploy-oracle-backend.yml"
@@ -27,6 +26,22 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Build static Linux amd64 Go binaries on GitHub runner
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: amd64
+        run: |
+          mkdir -p deploy-stage/bin
+          go build -trimpath -ldflags="-s -w -X main.version=1.0.0" -o deploy-stage/bin/hotel ./cmd/hotel
+          go build -trimpath -ldflags="-s -w" -o deploy-stage/bin/migrate ./cmd/migrate
+          go build -trimpath -ldflags="-s -w" -o deploy-stage/bin/seed-admin ./cmd/seed-admin
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -44,11 +59,10 @@ jobs:
           npm ci
           npm run build
 
-      - name: Package deployment bundle (works with Private repos; preserves VM .env)
+      - name: Package lightweight runtime bundle
         run: |
-          rm -rf deploy-stage
           mkdir -p deploy-stage/web-dist
-          cp -R cmd internal platform db deployments go.mod go.sum Dockerfile docker-compose.oracle.yml deploy-stage/
+          cp -R db deployments docker-compose.oracle.yml deploy-stage/
           cp -R web/dist/* deploy-stage/web-dist/
           tar -czf deploy-bundle.tar.gz -C deploy-stage .
 
@@ -61,17 +75,17 @@ jobs:
           source: "deploy-bundle.tar.gz"
           target: "/home/ubuntu/vikram-towers"
 
-      - name: Extract, rebuild, migrate, and verify via SSH
+      - name: Extract, restart, migrate, and verify via SSH
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ secrets.ORACLE_HOST }}
           username: ${{ secrets.ORACLE_USER || 'ubuntu' }}
           key: ${{ secrets.ORACLE_SSH_KEY }}
-          command_timeout: 15m
+          command_timeout: 5m
           script: |
             set -euo pipefail
             cd /home/ubuntu/vikram-towers
-            rm -rf cmd internal platform db deployments web-dist
+            rm -rf bin db deployments web-dist
             tar -xzf deploy-bundle.tar.gz
             rm -f deploy-bundle.tar.gz
             docker compose -f docker-compose.oracle.yml up -d --build

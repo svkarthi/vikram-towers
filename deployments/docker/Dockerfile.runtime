@@ -1,0 +1,14 @@
+FROM alpine:3.21
+
+RUN apk add --no-cache ca-certificates tzdata && adduser -D -H -u 10001 appuser
+WORKDIR /app
+
+COPY bin/hotel /app/hotel
+COPY bin/migrate /app/migrate
+COPY bin/seed-admin /app/seed-admin
+COPY db/migrations /app/db/migrations
+
+USER appuser
+EXPOSE 8080
+
+ENTRYPOINT ["/app/hotel"]

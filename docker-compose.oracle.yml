@@ -21,7 +21,7 @@ services:
   api:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: deployments/docker/Dockerfile.runtime
     restart: unless-stopped
     depends_on:
       postgres:
