@@ -1,0 +1,43 @@
+name: Deploy Backend to Oracle VM
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "cmd/**"
+      - "internal/**"
+      - "platform/**"
+      - "db/**"
+      - "go.mod"
+      - "go.sum"
+      - "Dockerfile"
+      - "docker-compose.oracle.yml"
+      - "deployments/docker/Caddyfile.api-only"
+      - ".github/workflows/deploy-oracle-backend.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: "oracle-backend-deploy"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy via SSH to Oracle Cloud VM
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.ORACLE_HOST }}
+          username: ${{ secrets.ORACLE_USER || 'ubuntu' }}
+          key: ${{ secrets.ORACLE_SSH_KEY }}
+          command_timeout: 15m
+          script: |
+            set -euo pipefail
+            cd /home/ubuntu/vikram-towers
+            git fetch origin main
+            git reset --hard origin/main
+            docker compose -f docker-compose.oracle.yml up -d --build
+            docker compose -f docker-compose.oracle.yml exec -T api /app/migrate -direction=up
+            docker compose -f docker-compose.oracle.yml exec -T api wget -qO- http://127.0.0.1:8080/readyz
+            echo ""
+            echo "Oracle backend deployment succeeded."
