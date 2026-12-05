@@ -1,58 +1,35 @@
-# Android APK Build & Staff Distribution Guide
+# Android APK Build & GitHub Releases Distribution Guide
 
-The Vikram Towers Android app (`mobile/`) is built with React Native + Expo and talks to the same HTTPS REST API as the web application. For single-hotel staff use, you can distribute the APK directly without paying Google Play developer registration fees.
+The Vikram Towers Android app (`mobile/`) is built automatically in **GitHub Actions** and published directly to **GitHub Releases** as an installable `.apk` — **₹0 cost**, no Google Play developer fee, and no external build service required.
 
-## 1. Point the App to Your Deployed HTTPS API
+## 1. Configure the API URL Variable (One-Time)
 
-Never embed secrets in the mobile bundle. Only set the public API base URL:
+In your GitHub repository (`https://github.com/svkarthi/vikram-towers`):
 
-```bash
-export EXPO_PUBLIC_API_BASE_URL=https://hotel.example.com/api/v1
-```
-
-## 2. Option A — Build APK with Expo EAS (Free Tier, Recommended)
-
-1. Install EAS CLI and log in with a free Expo account:
-   ```bash
-   cd mobile
-   npm install -g eas-cli
-   eas login
+1. Go to **Settings -> Secrets and variables -> Actions -> Variables**.
+2. Set `VITE_API_BASE_URL` (shared with GitHub Pages) or `EXPO_PUBLIC_API_BASE_URL` to your Oracle Cloud HTTPS API URL:
+   ```text
+   https://<HOTEL_DOMAIN>/api/v1
    ```
-2. Configure an APK preview profile in `mobile/eas.json`:
-   ```json
-   {
-     "build": {
-       "preview": {
-         "android": {
-           "buildType": "apk"
-         },
-         "env": {
-           "EXPO_PUBLIC_API_BASE_URL": "https://hotel.example.com/api/v1"
-         }
-       }
-     }
-   }
-   ```
-3. Trigger the Android APK build:
-   ```bash
-   eas build -p android --profile preview
-   ```
-4. Download the generated `.apk` from the Expo dashboard link.
+   *(Never store secrets or passwords in `EXPO_PUBLIC_*` variables.)*
 
-## 3. Option B — Local Android Build (Zero External Services)
+## 2. Build & Publish an APK to GitHub Releases
 
-Requires Android Studio + JDK 17 + Android SDK installed locally:
+You can trigger [release-android-apk.yml](../.github/workflows/release-android-apk.yml) in either of two ways:
 
-```bash
-cd mobile
-EXPO_PUBLIC_API_BASE_URL=https://hotel.example.com/api/v1 npx expo prebuild --platform android
-cd android && ./gradlew assembleRelease
-```
+- **Option A — Manual button in GitHub UI:**
+  1. Open **Actions -> Build & Release Android APK**.
+  2. Click **Run workflow** (optionally enter a tag like `v0.1.0`, or leave blank for `v0.1.<run_number>`).
+- **Option B — Push a Git tag:**
+  ```bash
+  git tag v0.1.0
+  git push origin v0.1.0
+  ```
 
-The APK will be generated at `mobile/android/app/build/outputs/apk/release/app-release.apk`.
+Once the workflow finishes, your signed APK (`vikram-towers-<tag>.apk`) and SHA-256 checksum are published under **Releases** in your GitHub repository.
 
-## 4. Installing on Staff Android Devices
+## 3. Installing on Staff Android Devices
 
-1. Transfer the `.apk` securely to authorized staff devices.
-2. Enable **"Install unknown apps"** for the file manager/browser on the device and install.
-3. Open **Vikram Towers**, verify the green **API Online** status, and sign in with each staff member's individual credentials (tokens are stored in Android Keystore via `expo-secure-store`).
+1. Open the GitHub Releases page on the staff member's Android phone and download `vikram-towers-<tag>.apk`.
+2. Allow **"Install unknown apps"** when prompted by Android and install.
+3. Open **Vikram Towers**, confirm the green **API Online** status, and sign in with each staff member's account. Auth tokens are stored in Android Keystore via `expo-secure-store`.
