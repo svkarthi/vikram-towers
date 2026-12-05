@@ -68,28 +68,19 @@ export default function LoginScreen() {
         <Text style={styles.title}>Vikram Towers</Text>
         <Text style={styles.subtitle}>Front Desk & Housekeeping</Text>
 
-        <View style={styles.statusRow}>
-          {healthQuery.isLoading ? (
-            <View style={styles.statusInline}>
-              <ActivityIndicator size="small" color="#1B3A57" />
-              <Text style={styles.statusText}>Checking API connection…</Text>
-            </View>
-          ) : healthQuery.isSuccess ? (
-            <Text style={styles.statusOk}>
-              API Online ({healthQuery.data.version})
-            </Text>
-          ) : (
+        {healthQuery.isError ? (
+          <View style={styles.statusRow}>
             <Text style={styles.statusError}>
-              Unable to reach API. Check network.
+              Unable to reach server. Check network.
             </Text>
-          )}
-          <Pressable
-            onPress={() => void healthQuery.refetch()}
-            style={styles.retryButton}
-          >
-            <Text style={styles.retryLabel}>Retry</Text>
-          </Pressable>
-        </View>
+            <Pressable
+              onPress={() => void healthQuery.refetch()}
+              style={styles.retryButton}
+            >
+              <Text style={styles.retryLabel}>Retry</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
         {errorText ? (
           <View style={styles.errorBox}>

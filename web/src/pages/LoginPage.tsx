@@ -5,15 +5,11 @@ import {
   Button,
   Card,
   CardContent,
-  Chip,
-  CircularProgress,
   Container,
   Stack,
   TextField,
   Typography,
 } from "@mui/material";
-import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
 import HotelIcon from "@mui/icons-material/Hotel";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import { useQuery } from "@tanstack/react-query";
@@ -88,48 +84,23 @@ export function LoginPage() {
                 </Box>
               </Stack>
 
-              <Stack
-                direction="row"
-                alignItems="center"
-                justifyContent="space-between"
-                sx={{
-                  p: 1.5,
-                  borderRadius: 1,
-                  bgcolor: "grey.50",
-                  border: 1,
-                  borderColor: "divider",
-                }}
-              >
-                {healthQuery.isLoading ? (
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <CircularProgress size={16} />
-                    <Typography variant="body2">Checking API status…</Typography>
-                  </Stack>
-                ) : healthQuery.isSuccess ? (
-                  <Chip
-                    icon={<CheckCircleOutlineIcon />}
-                    label={`API Online (${healthQuery.data.version})`}
-                    color="success"
-                    size="small"
-                    variant="outlined"
-                  />
-                ) : (
-                  <Chip
-                    icon={<ErrorOutlineIcon />}
-                    label="API Unreachable"
-                    color="error"
-                    size="small"
-                    variant="outlined"
-                  />
-                )}
-                <Button
-                  size="small"
-                  startIcon={<RefreshIcon />}
-                  onClick={() => void healthQuery.refetch()}
+              {healthQuery.isError && (
+                <Alert
+                  severity="error"
+                  action={
+                    <Button
+                      color="inherit"
+                      size="small"
+                      startIcon={<RefreshIcon />}
+                      onClick={() => void healthQuery.refetch()}
+                    >
+                      Retry
+                    </Button>
+                  }
                 >
-                  Retry
-                </Button>
-              </Stack>
+                  Unable to reach the server. Check your connection and retry.
+                </Alert>
+              )}
 
               {errorMessage && <Alert severity="error">{errorMessage}</Alert>}
 
