@@ -41,7 +41,6 @@ const ALL_ROLES: RoleName[] = [
   "administrator",
   "manager",
   "receptionist",
-  "housekeeping",
 ];
 
 export function StaffPage() {

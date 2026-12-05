@@ -16,7 +16,6 @@ import {
 } from "@mui/material";
 import AssessmentIcon from "@mui/icons-material/Assessment";
 import BookOnlineIcon from "@mui/icons-material/BookOnline";
-import CleaningServicesIcon from "@mui/icons-material/CleaningServices";
 import DashboardIcon from "@mui/icons-material/Dashboard";
 import GroupIcon from "@mui/icons-material/Group";
 import HelpOutlineIcon from "@mui/icons-material/HelpOutline";
@@ -52,12 +51,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       path: "/guests",
       icon: <PeopleOutlineIcon />,
       visible: hasAnyRole("administrator", "manager", "receptionist"),
-    },
-    {
-      label: "Housekeeping",
-      path: "/housekeeping",
-      icon: <CleaningServicesIcon />,
-      visible: true,
     },
     {
       label: "Billing & Receipts",

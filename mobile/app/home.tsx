@@ -77,14 +77,7 @@ export default function HomeScreen() {
             <Pressable style={styles.navButton} onPress={() => router.push("/rooms")}>
               <Text style={styles.navButtonTitle}>Room Status Board</Text>
               <Text style={styles.navButtonSubtitle}>
-                View room statuses and update housekeeping state
-              </Text>
-            </Pressable>
-
-            <Pressable style={styles.navButton} onPress={() => router.push("/housekeeping")}>
-              <Text style={styles.navButtonTitle}>Housekeeping Tasks</Text>
-              <Text style={styles.navButtonSubtitle}>
-                Track turnover cleaning and mark rooms ready
+                View and update room operational statuses
               </Text>
             </Pressable>
 

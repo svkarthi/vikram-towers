@@ -8,7 +8,6 @@ import { BillingPage } from "./pages/BillingPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { GuestsPage } from "./pages/GuestsPage";
 import { HelpPage } from "./pages/HelpPage";
-import { HousekeepingPage } from "./pages/HousekeepingPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ReportsPage } from "./pages/ReportsPage";
 import { ReservationsPage } from "./pages/ReservationsPage";
@@ -86,14 +85,6 @@ export function App() {
             element={
               <RequireAuth roles={["administrator", "manager", "receptionist"]}>
                 <GuestsPage />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="/housekeeping"
-            element={
-              <RequireAuth>
-                <HousekeepingPage />
               </RequireAuth>
             }
           />

@@ -27,7 +27,7 @@ const STEPS = [
       "Open Hotel Settings to configure your hotel name, address, phone, check-in/out times, receipt prefix, and tax rate (leave at 0% if no tax applies).",
       "Open Rooms -> click Room Type to define room categories (e.g. Standard Non-AC, Deluxe AC) and nightly tariffs in INR.",
       "Click Add Room to create each physical room number and floor.",
-      "Open Staff & Roles to create individual logins for receptionists, managers, and housekeeping staff (minimum 10-character passwords).",
+      "Open Staff & Roles to create individual logins for administrators, managers, and receptionists (minimum 10-character passwords).",
     ],
   },
   {
@@ -41,10 +41,11 @@ const STEPS = [
     ],
   },
   {
-    title: "3. Check-In & Check-Out",
+    title: "3. Check-In, Check-Out & Room Status",
     content: [
       "Check-In: On Reservations, click Check In for any confirmed booking. The room must be operationally Available; check-in marks the room Occupied.",
-      "Check-Out: Click Check Out on a checked-in stay. Check-out automatically marks the room Dirty and creates a high-priority Housekeeping cleaning task.",
+      "Check-Out: Click Check Out on a checked-in stay to complete the stay and mark the room Dirty.",
+      "Room Board: Update any room back to Available (or Maintenance / Out of Service) directly from the Rooms screen.",
     ],
   },
   {
@@ -58,15 +59,7 @@ const STEPS = [
     ],
   },
   {
-    title: "5. Housekeeping & Maintenance",
-    content: [
-      "Open Housekeeping -> Cleaning Tasks: click Start (room becomes Cleaning), then Mark Clean (room automatically becomes Available for front-desk check-in), and optionally Mark Inspected.",
-      "Open Maintenance Issues -> click Report Maintenance Issue to log a repair. Checking 'Mark room Out of Service' blocks new bookings for that room until resolved.",
-      "Click Resolve once repaired — the room moves to Dirty so housekeeping can clean it before returning it to Available.",
-    ],
-  },
-  {
-    title: "6. Reports & Cash Accountability (Managers & Administrators)",
+    title: "5. Reports & Cash Accountability (Managers & Administrators)",
     content: [
       "Open Reports and choose any From / To date range.",
       "Review Occupancy %, Billed Revenue (invoiced total), Net Collections (actual cash/other payments minus refunds), Outstanding Balances, and Collections by Payment Method.",
@@ -83,7 +76,7 @@ export function HelpPage() {
       <Box>
         <Typography variant="h6">Help & Staff Guide</Typography>
         <Typography variant="body2" color="text.secondary">
-          Quick reference for front-desk, housekeeping, billing, and administration workflows.
+          Quick reference for front-desk, billing, reporting, and administration workflows.
         </Typography>
       </Box>
 
@@ -109,9 +102,6 @@ export function HelpPage() {
                 </Button>
               </>
             )}
-            <Button size="small" variant="outlined" onClick={() => navigate("/housekeeping")}>
-              Housekeeping
-            </Button>
             {hasAnyRole("administrator") && (
               <>
                 <Button size="small" variant="outlined" onClick={() => navigate("/staff")}>
@@ -165,15 +155,11 @@ export function HelpPage() {
                 </TableRow>
                 <TableRow>
                   <TableCell><Chip label="manager" size="small" color="secondary" /></TableCell>
-                  <TableCell>Rooms, Room Types, Guests, Reservations, Discounts, Check-In/Out, Billing, Refunds, Housekeeping, and Reports.</TableCell>
+                  <TableCell>Rooms, Room Types, Guests, Reservations, Discounts, Check-In/Out, Billing, Refunds, and Reports.</TableCell>
                 </TableRow>
                 <TableRow>
                   <TableCell><Chip label="receptionist" size="small" variant="outlined" /></TableCell>
                   <TableCell>Room status, Guests, Reservations, Check-In/Out, Invoices, and Recording Cash/Other Payments.</TableCell>
-                </TableRow>
-                <TableRow>
-                  <TableCell><Chip label="housekeeping" size="small" variant="outlined" /></TableCell>
-                  <TableCell>Dashboard, Room Status updates, Cleaning Tasks, and Maintenance Issues (no guest PII or financial reports).</TableCell>
                 </TableRow>
               </TableBody>
             </Table>

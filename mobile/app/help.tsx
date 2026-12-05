@@ -6,19 +6,15 @@ const SECTIONS = [
     body: "Filter rooms by status (Available, Occupied, Dirty, Cleaning, Maintenance, Out of Service). Tap any room card to update its operational status.",
   },
   {
-    title: "2. Housekeeping Tasks",
-    body: "Checkout automatically creates a cleaning task. Tap Start Cleaning (marks room Cleaning), then Mark Clean (marks room Available for check-in), and optionally Mark Inspected.",
-  },
-  {
-    title: "3. Guests & Walk-In Reservations",
+    title: "2. Guests & Walk-In Reservations",
     body: "Search or register guests under Guest Search & Register (ID numbers are masked automatically). Under Reservations & Walk-In, tap + Walk-In, select dates, guest, and an available room, then tap Check In or Check Out.",
   },
   {
-    title: "4. Cash Payments & Bills",
+    title: "3. Cash Payments & Bills",
     body: "Open Cash Payments & Bills to view open balances and record cash receipts. Partial payments are supported and payment history is immutable.",
   },
   {
-    title: "5. Network & Security",
+    title: "4. Network & Security",
     body: "This app is online-first and never fakes offline writes. If the server cannot be reached, check your internet connection and tap Retry. Sign out when finishing your shift.",
   },
 ];
@@ -29,7 +25,7 @@ export default function HelpScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.heading}>Staff Quick Guide</Text>
         <Text style={styles.subheading}>
-          How to use Vikram Towers on Android for front-desk and housekeeping tasks.
+          How to use Vikram Towers on Android for front-desk operations.
         </Text>
 
         {SECTIONS.map((s) => (

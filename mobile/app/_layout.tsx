@@ -29,7 +29,6 @@ export default function RootLayout() {
           <Stack.Screen name="rooms" options={{ title: "Room Status" }} />
           <Stack.Screen name="guests" options={{ title: "Guest Search" }} />
           <Stack.Screen name="reservations" options={{ title: "Reservations & Walk-In" }} />
-          <Stack.Screen name="housekeeping" options={{ title: "Housekeeping Tasks" }} />
           <Stack.Screen name="billing" options={{ title: "Cash Payments & Bills" }} />
           <Stack.Screen name="help" options={{ title: "Help & Staff Guide" }} />
         </Stack>

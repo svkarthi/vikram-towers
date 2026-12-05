@@ -66,7 +66,7 @@ export default function LoginScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.card}>
         <Text style={styles.title}>Vikram Towers</Text>
-        <Text style={styles.subtitle}>Front Desk & Housekeeping</Text>
+        <Text style={styles.subtitle}>Front Desk & Operations</Text>
 
         {healthQuery.isError ? (
           <View style={styles.statusRow}>
