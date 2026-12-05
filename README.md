@@ -64,6 +64,7 @@ make generate          # Run SQLC and OpenAPI TypeScript type generation
 
 ## Documentation
 
+- [Staff User Guide (How to Use the App)](docs/user-guide.md)
 - [Architecture Overview](docs/architecture.md)
 - [ADR 0001: Modular Monolith & Hexagonal Architecture](docs/decisions/0001-modular-monolith-hexagonal.md)
 - [Implementation Plan & Progress](docs/implementation-plan.md)
